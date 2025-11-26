@@ -3,8 +3,22 @@ plugins {
 }
 
 dependencies {
+    // Main application
+    implementation 'org.springframework.boot:spring-boot-starter-web'
+    implementation 'jakarta.validation:jakarta.validation-api:3.0.2'
+    implementation 'org.hibernate.validator:hibernate-validator:8.0.0.Final'
+
+    // --- TESTING (ONLY for tests) ---
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.10.0'
+    testImplementation 'org.mockito:mockito-core:5.5.0'
+    testImplementation 'org.mockito:mockito-junit-jupiter:5.5.0'
 }
+
+test {
+    useJUnitPlatform()
+}
+
 
 springBoot {
     mainClass = 'com.reliaquest.api.ApiApplication'

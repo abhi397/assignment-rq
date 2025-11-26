@@ -1,32 +1,33 @@
 package com.reliaquest.api.controller;
 
-import com.reliaquest.api.service.impl.EmployeeService;
+import com.reliaquest.api.model.EmployeeInput;
+import com.reliaquest.api.model.MockEmployeeDTO;
+import com.reliaquest.api.service.IEmployeeService;
+import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
-import java.util.Map;
-
 @RestController
 @RequestMapping("/api/v1/employee")
-public class EmployeeController implements IEmployeeController {
+public class EmployeeController implements IEmployeeController<MockEmployeeDTO, EmployeeInput> {
 
     @Autowired
-    private EmployeeService employeeService;
+    private IEmployeeService employeeService;
 
     @GetMapping
-    public ResponseEntity<List<Map<String, Object>>> getAllEmployees() {
+    public ResponseEntity<List<MockEmployeeDTO>> getAllEmployees() {
         return ResponseEntity.ok(employeeService.getAllEmployees());
     }
 
     @GetMapping("/search/{searchString}")
-    public ResponseEntity<List<Map<String, Object>>> getEmployeesByNameSearch(@PathVariable String searchString) {
+    public ResponseEntity<List<MockEmployeeDTO>> getEmployeesByNameSearch(@PathVariable String searchString) {
         return ResponseEntity.ok(employeeService.getEmployeesByNameSearch(searchString));
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<Map<String, Object>> getEmployeeById(@PathVariable String id) {
+    public ResponseEntity<MockEmployeeDTO> getEmployeeById(@PathVariable String id) {
         return ResponseEntity.ok(employeeService.getEmployeeById(id));
     }
 
@@ -41,12 +42,23 @@ public class EmployeeController implements IEmployeeController {
     }
 
     @PostMapping
-    public ResponseEntity<Map<String, Object>> createEmployee(@RequestBody Object employeeInput) {
-        return ResponseEntity.ok(employeeService.createEmployee(employeeInput));
+    public ResponseEntity<MockEmployeeDTO> createEmployee(@RequestBody EmployeeInput employeeInput) {
+        try {
+            return ResponseEntity.ok(employeeService.createEmployee(employeeInput));
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(null);
+        }
     }
 
-    @DeleteMapping("/{name}")
-    public ResponseEntity<String> deleteEmployeeById(@PathVariable String name) {
-        return ResponseEntity.ok(employeeService.deleteEmployeeByName(name));
+//    this api won't work as it is supposed to be a delete request with id
+//    but the underneath api deletes by name
+    @DeleteMapping("/{id}")
+    public ResponseEntity<String> deleteEmployeeById(@PathVariable String id) {
+        try {
+            String msg = employeeService.deleteEmployeeById(id);
+            return ResponseEntity.ok(msg);
+        } catch (RuntimeException ex) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(ex.getMessage());
+        }
     }
 }

@@ -1,78 +1,96 @@
 package com.reliaquest.api.service.impl;
 
+import com.reliaquest.api.client.EmployeeApiClient;
+import com.reliaquest.api.model.EmployeeInput;
+import com.reliaquest.api.model.MockEmployeeDTO;
 import com.reliaquest.api.service.IEmployeeService;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.HttpEntity;
-import org.springframework.http.HttpMethod;
-import org.springframework.stereotype.Service;
-import org.springframework.web.client.RestTemplate;
-
 import java.util.*;
 import java.util.stream.Collectors;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
 
 @Service
 public class EmployeeService implements IEmployeeService {
 
-    private final RestTemplate restTemplate = new RestTemplate();
+    private static final Logger logger = LoggerFactory.getLogger(EmployeeService.class);
 
-    @Value("${mock.api.base-url:http://localhost:8112/api/v1/employee}")
-    private String baseUrl;
+    @Autowired
+    private EmployeeApiClient employeeApiClient;
 
-    public List<Map<String, Object>> getAllEmployees() {
-        Map<String, Object> response = restTemplate.getForObject(baseUrl, Map.class);
-        return (List<Map<String, Object>>) response.get("data");
+    @Override
+    public List<MockEmployeeDTO> getAllEmployees() {
+        logger.info("Fetching all employees");
+        List<MockEmployeeDTO> employees = employeeApiClient.getAllEmployees();
+        logger.debug("Total employees fetched: {}", employees.size());
+        return employees;
     }
 
-    public List<Map<String, Object>> getEmployeesByNameSearch(String searchString) {
-        List<Map<String, Object>> allEmployees = getAllEmployees();
-        return allEmployees.stream()
-                .filter(employee -> employee.get("employee_name").toString().toLowerCase().contains(searchString.toLowerCase()))
+    @Override
+    public List<MockEmployeeDTO> getEmployeesByNameSearch(String searchString) {
+        logger.info("Searching employees with name containing: {}", searchString);
+        List<MockEmployeeDTO> allEmployees = getAllEmployees();
+        List<MockEmployeeDTO> filteredEmployees = allEmployees.stream()
+                .filter(employee -> employee.getEmployeeName().toLowerCase().contains(searchString.toLowerCase()))
                 .collect(Collectors.toList());
+        logger.debug("Employees found matching '{}': {}", searchString, filteredEmployees.size());
+        return filteredEmployees;
     }
 
-    public Map<String, Object> getEmployeeById(String id) {
-        String url = baseUrl + "/" + id;
-        Map<String, Object> response = restTemplate.getForObject(url, Map.class);
-        return (Map<String, Object>) response.get("data");
+    @Override
+    public MockEmployeeDTO getEmployeeById(String id) {
+        logger.info("Fetching employee by ID: {}", id);
+        MockEmployeeDTO employee = employeeApiClient.getEmployeeById(id);
+        logger.debug("Employee fetched: {}", employee);
+        return employee;
     }
 
+    @Override
     public Integer getHighestSalaryOfEmployees() {
-        List<Map<String, Object>> allEmployees = getAllEmployees();
-        return allEmployees.stream()
-                .mapToInt(employee -> (int) employee.get("employee_salary"))
+        logger.info("Fetching highest salary among employees");
+        List<MockEmployeeDTO> allEmployees = getAllEmployees();
+        int highestSalary = allEmployees.stream()
+                .mapToInt(MockEmployeeDTO::getEmployeeSalary)
                 .max()
                 .orElse(0);
+        logger.debug("Highest salary found: {}", highestSalary);
+        return highestSalary;
     }
 
+    @Override
     public List<String> getTopTenHighestEarningEmployeeNames() {
-        List<Map<String, Object>> allEmployees = getAllEmployees();
-        return allEmployees.stream()
-                .sorted((e1, e2) -> Integer.compare((int) e2.get("employee_salary"), (int) e1.get("employee_salary")))
+        logger.info("Fetching top 10 highest earning employee names");
+        List<MockEmployeeDTO> allEmployees = getAllEmployees();
+        List<String> topTenNames = allEmployees.stream()
+                .sorted((e1, e2) -> Integer.compare(e2.getEmployeeSalary(), e1.getEmployeeSalary()))
                 .limit(10)
-                .map(employee -> employee.get("employee_name").toString())
+                .map(MockEmployeeDTO::getEmployeeName)
                 .collect(Collectors.toList());
+        logger.debug("Top 10 highest earning employee names: {}", topTenNames);
+        return topTenNames;
     }
 
-    public Map<String, Object> createEmployee(Object employeeInput) {
-        return (Map<String, Object>) restTemplate.postForObject(baseUrl, employeeInput, Map.class).get("data");
+    @Override
+    public MockEmployeeDTO createEmployee(EmployeeInput employeeInput) {
+        logger.info("Creating a new employee");
+        MockEmployeeDTO createdEmployee = employeeApiClient.createEmployee(employeeInput);
+        logger.debug("Employee created: {}", createdEmployee);
+        return createdEmployee;
     }
 
-    public String deleteEmployeeByName(String name) {
-        String url = baseUrl;
-        Map<String, String> requestBody = new HashMap<>();
-        requestBody.put("name", name);
+    @Override
+    public String deleteEmployeeById(String id) {
+        logger.info("Deleting employee with id: {}", id);
+        Boolean isDeleted = employeeApiClient.deleteEmployeeById(id);
 
-        Map<String, Object> response = restTemplate.exchange(
-                url,
-                HttpMethod.DELETE,
-                new HttpEntity<>(requestBody),
-                Map.class
-        ).getBody();
-
-        if (response != null && Boolean.TRUE.equals(response.get("data"))) {
-            return "Employee with name " + name + " deleted successfully.";
-        } else {
-            throw new RuntimeException("Failed to delete employee with name " + name);
+        if (Boolean.TRUE.equals(isDeleted)) {
+            String successMessage = "Employee with id " + id + " deleted successfully.";
+            logger.info(successMessage);
+            return successMessage;
         }
+        String errorMessage = "Employee with name '" + id + "' not found";
+        logger.error(errorMessage);
+        throw new RuntimeException(errorMessage);
     }
 }
