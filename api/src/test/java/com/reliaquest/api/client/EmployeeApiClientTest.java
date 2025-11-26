@@ -120,4 +120,24 @@ class EmployeeApiClientTest {
         verify(restTemplate, times(1))
                 .exchange(eq(baseUrl), eq(HttpMethod.DELETE), any(HttpEntity.class), eq(Map.class));
     }
+
+    @Test
+    void testDeleteEmployeeById_nullData() {
+        String id = "123";
+        when(restTemplate.exchange(eq(baseUrl), eq(HttpMethod.DELETE),
+                any(HttpEntity.class), eq(Map.class)))
+                .thenReturn(ResponseEntity.ok(Map.of()));
+
+        assertFalse(employeeApiClient.deleteEmployeeById(id));
+    }
+
+    @Test
+    void testDeleteEmployeeById_unexpectedDataType() {
+        String id = "123";
+        when(restTemplate.exchange(eq(baseUrl), eq(HttpMethod.DELETE),
+                any(HttpEntity.class), eq(Map.class)))
+                .thenReturn(ResponseEntity.ok(Map.of("data", "not-boolean")));
+
+        assertFalse(employeeApiClient.deleteEmployeeById(id));
+    }
 }
